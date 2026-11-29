@@ -71,10 +71,10 @@ The autoinstaller detects your OS and CPU architecture, installs `/opt/clash/bin
 
 #### OpenWrt
 
-Stock OpenWrt includes `wget` (`uclient-fetch`) and `ash` out of the box. Run on the router over SSH:
+Stock OpenWrt includes `wget` (`uclient-fetch`) and `ash` out of the box, but the stock `wget` has no HTTPS support: without `wget-ssl` and CA certificates the download may fail with an unhelpful connection error (`Connection timed out`). Run on the router over SSH:
 
 ```bash
-wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
+opkg update && opkg install wget-ssl ca-bundle && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
 ```
 
 #### Keenetic (Entware)
@@ -84,10 +84,10 @@ wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/
    - **Open packages (Entware)**
    - **Ext file system**
    - **Netfilter subsystem kernel modules** *(required for kernel `xt_TPROXY` / netfilter support)*
-3. Connect to Entware over SSH as `root`. Because firmware BusyBox `wget` lacks HTTPS support (`not an http or ftp url`), install `wget-ssl` and `ca-certificates` from Entware first, then run the installer:
+3. Connect to Entware over SSH as `root`. Because firmware BusyBox `wget` lacks HTTPS support (`not an http or ftp url`), install `wget-ssl` and `ca-bundle` from Entware first, then run the installer:
 
 ```bash
-opkg update && opkg install wget-ssl ca-certificates && export PATH="/opt/bin:/opt/sbin:$PATH" && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
+opkg update && opkg install wget-ssl ca-bundle && export PATH="/opt/bin:/opt/sbin:$PATH" && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
 ```
 
 #### Generic Linux (systemd)
@@ -132,6 +132,8 @@ Passing `--update` to the installer upgrades **only** the SSClash binary and the
 ```bash
 export PATH="/opt/bin:/opt/sbin:$PATH" && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh --update
 ```
+
+*(If the stock `wget` lacks HTTPS support and the command fails with a connection error, run `opkg update && opkg install wget-ssl ca-bundle` first.)*
 
 **Generic Linux (systemd):**
 
@@ -435,6 +437,7 @@ All firewall options below are configured in **Settings → Options** (Gateway m
 | **Bypass clients (firewall)** | Source IPv4 addresses/CIDRs that completely skip transparent-proxy marking and firewall DNS redirection in all modes (including TUN). Checked *before* Keenetic access policies and Mihomo `SRC-IP-CIDR` rules. *(If you use `fake-ip`, assign a public DNS server directly on bypassed devices, especially when using OpenWrt `dnsmasq` upstream.)* |
 | **Port filter (firewall)** | Filters destination TCP/UDP ports in netfilter *before* Mihomo:<br>• **Bypass destination ports** — traffic to these ports never enters Mihomo (use **Torrent bypass** if your client uses a fixed port range).<br>• **Proxy destination ports only** — only listed ports enter Mihomo. On weak routers, click **Common ports only** (`80, 443, …`) so random high-port BitTorrent traffic stays out of the core. *(If both lists are set, bypass takes priority.)* |
 | **Reserved networks (firewall)** | Destination IPv4 CIDRs that bypass transparent-proxy marking. Includes RFC special-use subnets and CGNAT `100.64.0.0/10` (**Tailscale / Headscale CGNAT** — remove it if you want Tailnet traffic routed through Mihomo; Mihomo `private-ips` rules are separate). *(In **TPROXY**, **HYBRID**, and **MIXED** modes, table `100` also receives a `scope-link` route for each connected IPv4 prefix on an intercepted interface so `fwmark` source lookup succeeds when Tailscale sets `src_valid_mark=1`; **TUN** and **MIXED2** do not add these routes.)* |
+| **External subnet lists (geo bypass)** | Inside the Reserved networks block: enable the toggle and list subnet source URLs, one per line. Plain text (one IPv4 CIDR per line) and native Mihomo `.mrs` rulesets with the `ipcidr` behavior are supported (the RU/BY/KZ/CN/IR preset buttons fill in public per-country lists). Lists are downloaded, merged, and loaded into the same firewall bypass set as the reserved networks: traffic to these subnets is never marked and never reaches Mihomo, regardless of core restarts and reloads. Auto-refresh runs every 24 hours, plus a Refresh lists button; list sources and freshness are the user's responsibility. The merged list lives in the data directory (`geo-bypass-cidrs.txt`) and survives a reboot; the download cache sits on tmpfs (`/tmp`) and does not wear the flash. *(The iptables backend — the Keenetic default — requires the `ipset` package with the `xt_set` module; without it external lists are skipped with a log warning while the built-in RFC ranges keep working.)* |
 | **Proxy router traffic** | Routes the router's own outbound IPv4 TCP/UDP traffic (`OUTPUT` chain) through Mihomo using the same firewall exclusions as LAN clients. *(Keenetic access policies and the Kill switch do not apply to the router itself.)* |
 | **DSCP marks (firewall)** | Matches IP packet DSCP values set by client OS/apps:<br>• **DSCP bypass** (e.g. `62`) — skips proxy interception, firewall DNS redirect, QUIC block, and DoT/DoH blocks.<br>• **DSCP force proxy** (e.g. `63`) — forces traffic into Mihomo, bypassing interface selection, Keenetic access policies, `fake-ip` destination filtering, and port filter (still respects QUIC and DoT/DoH blocks). |
 | **Drop forwarded IPv6** | Drops transit IPv6 traffic forwarded from LAN clients so clients stay on IPv4 through Mihomo, while the router keeps its own IPv6 connectivity. |
