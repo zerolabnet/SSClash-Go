@@ -32,10 +32,54 @@ echo "[ssclash-go] bootstrap loaded" >&2
 REPO="zerolabnet/SSClash-Go"
 BRANCH="${SSCLASH_INSTALL_BRANCH:-main}"
 GITHUB_RAW="https://github.com/${REPO}/raw/refs/heads/${BRANCH}"
+# FETCH_ERR captures the stderr of the last fetch attempt so a total failure
+# can speak the underlying reason instead of a bare timeout.
+FETCH_ERR="${TMPDIR:-/tmp}/.ssclash-fetch.err"
 
 say()  { echo "[ssclash-go] $*"; }
 warn() { echo "[ssclash-go] ! $*" >&2; }
 die()  { echo "[ssclash-go] ERROR: $*" >&2; exit 1; }
+
+# fetch_error_advice turns the captured stderr of the last fetch attempt into
+# one actionable line; empty output keeps the generic hint.
+fetch_error_advice() {
+	case "$1" in
+		*certificate*|*locally*verify*|*issuer*)
+			printf '%s' "TLS certificate could not be verified — install CA certificates (ca-bundle) with the package manager"
+			;;
+		*ssl*|*SSL*|*openssl*|*TLS*|*tls*)
+			printf '%s' "the fetcher has no HTTPS support — install wget-ssl (or curl) and CA certificates with the package manager"
+			;;
+		*Connection*timed*out*|*timed*out*|*Connection*error*|*Failed*to*connect*)
+			printf '%s' "the connection to GitHub timed out — this network likely blocks or throttles GitHub; try another network or a VPN"
+			;;
+		*Network*is*unreachable*|*No*route*to*host*)
+			printf '%s' "the route to GitHub is unreachable — often broken IPv6 or routing; check the WAN setup"
+			;;
+		*bad*address*|*not*known*|*Name*or*service*|*Temporary*failure*|*resolve*|*Try*again*)
+			printf '%s' "DNS lookup failed — check the router resolver"
+			;;
+		*403*|*rate*limit*)
+			printf '%s' "GitHub answered HTTP 403 (rate limit) — retry in a few minutes"
+			;;
+		*404*|*Not*Found*)
+			printf '%s' "GitHub answered HTTP 404 — the expected file is missing"
+			;;
+		*)
+			printf '%s' ""
+			;;
+	esac
+}
+
+# fetch_fail_detail speaks the captured stderr of the last fetch attempt.
+fetch_fail_detail() {
+	_last="$(tail -n 1 "$FETCH_ERR" 2>/dev/null || true)"
+	[ -n "$_last" ] || return 0
+	warn "last fetch error: ${_last}"
+	_adv="$(fetch_error_advice "${_last}")"
+	[ -n "${_adv}" ] && warn "${_adv}"
+	return 0
+}
 
 detect_platform() {
 	if [ -n "${SSCLASH_PLATFORM:-}" ]; then
@@ -115,15 +159,16 @@ fetch_url_once() {
 	if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
 		die "wget or curl required"
 	fi
+	: > "$FETCH_ERR" 2>/dev/null
 	if command -v curl >/dev/null 2>&1; then
-		if curl -fsSL --retry 2 --connect-timeout 15 --max-time "$_max" -o "$_out" "$_url" 2>/dev/null \
+		if curl -fsSL --retry 2 --connect-timeout 15 --max-time "$_max" -o "$_out" "$_url" 2>"$FETCH_ERR" \
 			&& [ -s "$_out" ]; then
 			return 0
 		fi
 	fi
 	if command -v wget >/dev/null 2>&1; then
 		# No -t: OpenWrt stock wget is often uclient-fetch and rejects GNU-only flags.
-		if wget -T "$_max" -qO "$_out" "$_url" 2>/dev/null \
+		if wget -T "$_max" -qO "$_out" "$_url" 2>>"$FETCH_ERR" \
 			&& [ -s "$_out" ]; then
 			return 0
 		fi
@@ -192,6 +237,7 @@ fetch_installer() {
 	if fetch_url "$_url" "$_out" "$_plat"; then
 		return 0
 	fi
+	fetch_fail_detail
 	die "download failed: ${_url} (check DNS/HTTPS: nslookup github.com; on OpenWrt: opkg update && opkg install ca-bundle wget-ssl)"
 }
 

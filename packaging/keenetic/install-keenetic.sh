@@ -544,26 +544,62 @@ stop_ssclash_for_upgrade() {
 	fi
 }
 
+# FETCH_ERR captures the stderr of the last fetch attempt so a total failure
+# can speak the underlying reason instead of a bare timeout.
+FETCH_ERR="${TMPDIR:-/tmp}/.ssclash-fetch.err"
+
+# fetch_error_advice turns the captured stderr of the last fetch attempt into
+# one actionable line; empty output keeps the generic hint.
+fetch_error_advice() {
+	case "$1" in
+		*certificate*|*locally*verify*|*issuer*)
+			printf '%s' "TLS certificate could not be verified — install CA certificates (ca-bundle) with the package manager"
+			;;
+		*ssl*|*SSL*|*openssl*|*TLS*|*tls*)
+			printf '%s' "the fetcher has no HTTPS support — install wget-ssl (or curl) and CA certificates with the package manager"
+			;;
+		*Connection*timed*out*|*timed*out*|*Connection*error*|*Failed*to*connect*)
+			printf '%s' "the connection to GitHub timed out — this network likely blocks or throttles GitHub; try another network or a VPN"
+			;;
+		*Network*is*unreachable*|*No*route*to*host*)
+			printf '%s' "the route to GitHub is unreachable — often broken IPv6 or routing; check the WAN setup"
+			;;
+		*bad*address*|*not*known*|*Name*or*service*|*Temporary*failure*|*resolve*|*Try*again*)
+			printf '%s' "DNS lookup failed — check the router resolver"
+			;;
+		*403*|*rate*limit*)
+			printf '%s' "GitHub answered HTTP 403 (rate limit) — retry in a few minutes"
+			;;
+		*404*|*Not*Found*)
+			printf '%s' "GitHub answered HTTP 404 — the expected file is missing"
+			;;
+		*)
+			printf '%s' ""
+			;;
+	esac
+}
+
 # Fetch from GitHub. Usage: github_get <url> [outfile]
 github_get_once() {
 	_url="$1"
 	_out="${2:-}"
 	_max="${GITHUB_GET_MAX_TIME:-${GITHUB_CURL_MAX_TIME:-120}}"
+	: > "$FETCH_ERR" 2>/dev/null
 	if command -v curl >/dev/null 2>&1; then
 		if [ -n "$_out" ]; then
-			curl -fsSL --retry 2 --connect-timeout 15 --max-time "$_max" -o "$_out" "$_url" 2>/dev/null \
+			curl -fsSL --retry 2 --connect-timeout 15 --max-time "$_max" -o "$_out" "$_url" 2>"$FETCH_ERR" \
 				&& [ -s "$_out" ] && return 0
 		else
-			curl -fsSL --retry 2 --connect-timeout 15 --max-time "$_max" "$_url" 2>/dev/null \
+			curl -fsSL --retry 2 --connect-timeout 15 --max-time "$_max" "$_url" 2>"$FETCH_ERR" \
 				&& return 0
 		fi
 	fi
 	if command -v wget >/dev/null 2>&1; then
 		if [ -n "$_out" ]; then
-			wget -T "$_max" -t 3 -qO "$_out" "$_url" 2>/dev/null \
+			wget -T "$_max" -t 3 -qO "$_out" "$_url" 2>"$FETCH_ERR" \
 				&& [ -s "$_out" ] && return 0
 		else
-			wget -T "$_max" -t 3 -qO- "$_url" 2>/dev/null \
+			wget -T "$_max" -t 3 -qO- "$_url" 2>"$FETCH_ERR" \
 				&& return 0
 		fi
 	fi
@@ -573,6 +609,12 @@ github_get_once() {
 github_fail_hint() {
 	warn "Could not reach GitHub (DNS/network)."
 	warn "Downloads run while SSClash is still up — if it routes your traffic, do not stop it manually first."
+	_last="$(tail -n 1 "$FETCH_ERR" 2>/dev/null || true)"
+	if [ -n "$_last" ]; then
+		warn "Last fetch error: $_last"
+		_adv="$(fetch_error_advice "$_last")"
+		[ -n "$_adv" ] && warn "$_adv"
+	fi
 	warn "Check: nslookup api.github.com   or   wget -qO- https://api.github.com/zen"
 }
 
