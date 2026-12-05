@@ -360,7 +360,7 @@ When **Save & Apply** or **Start** runs, SSClash automatically synchronizes the 
 - **`system`** *(default)* — kernel network stack; best performance on Linux and OpenWrt.
 - **`gvisor`** — userspace network stack; try if `system` is unstable on your platform.
 - **`mixed`** — `system` stack for TCP + `gvisor` stack for UDP.
-- **`mips`** — pure-Go userspace stack ([mipstack](https://github.com/MetaCubeX/mipstack)), designed for MIPS routers where `system` or `gvisor` is unavailable or unstable.
+- **`mips`** — Mihomo's own pure-Go IP stack ([mipstack](https://github.com/MetaCubeX/mipstack), MIPS = Mihomo IP Stack, not the CPU architecture); recommended by the Mihomo wiki unless it misbehaves. `tun.congestion-controller` applies only to this stack.
 
 ---
 
@@ -531,13 +531,13 @@ SSClash includes a native four-tab Mihomo dashboard — **Proxies**, **Connectio
 
 On Smart-capable cores (the **Prizrak-Core** channel, or any kernel with Smart group support) the Proxies tab gets full Smart group tooling. On cores without it (Mihomo **Stable**/**Alpha**) these elements are simply hidden:
 
-- **Smart statistics strip** — a bar above the group list shows every Smart group with per-node weight, current latency and usage rank; clicking a node pins it, the pin button in the strip returns the group to auto selection.
+- **Smart statistics strip** — a bar above the group list shows every Smart group with per-node weight, current latency and usage rank, laid out as an aligned table on wide screens; clicking a node pins it, the pin button in the strip returns the group to auto selection.
 - **Weight badges** — node cards inside Smart groups show the learned weight (0–100, colored by rank); hovering a node shows its usage rank, hovering the badge explains the number.
 - **No duplicated servers in `include-all` groups** — when a Smart group is a member of an `include-all` group, its servers are listed only inside the Smart group itself.
 - **Selection chain** — every group header shows the current selection chain (pinned Smart groups are marked); clicking a chain element opens the chain dialog where you can browse the chain and pin nodes.
 - **Clear smart weights** — one click resets the learned statistics (visible only when a Smart group exists).
 - **Live latency testing** — the group delay chip doubles as the test button: clicking it runs per-node tests with a live progress toast showing how many nodes are still alive.
-- **Sort smart groups by usage frequency** — optional ordering that follows the kernel's learned weights (Proxies settings).
+- **Sort smart groups by usage frequency** — optional ordering that follows the kernel's learned weights (Proxies settings); it also orders the statistics strip.
 
 <details>
 <summary><strong>Screenshots: Proxies, Connections, Rules & Core Logs</strong></summary>
