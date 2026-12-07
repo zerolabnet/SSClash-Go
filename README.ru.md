@@ -269,7 +269,10 @@ curl -fsSL -o /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-G
 1. **Подберите файлы релиза под архитектуру процессора (`uname -m`):**
    - `aarch64` / `arm64` → `ssclash-linux-arm64` и `mihomo-linux-arm64-<tag>.gz`
    - `armv7l` → `ssclash-linux-armv7` и `mihomo-linux-armv7-<tag>.gz`
-   - `mipsel` / `mips` → вариант `hardfloat`, если вывод `opkg print-architecture` содержит `hard`, иначе `softfloat`
+   - MIPS: KeeneticOS пишет `mips` в `uname -m` и на little-endian моделях, поэтому берите архитектуру из строки с `mipsel-…` или `mips-…` в выводе `opkg print-architecture`.
+   - `mipsel` → `ssclash-linux-mipsle-<float>` и `mihomo-linux-mipsle-<tag>-<float>.gz`
+   - `mips` → `ssclash-linux-mips-<float>` и `mihomo-linux-mips-<tag>-<float>.gz`
+   - `<float>` — `hardfloat`, если вывод `opkg print-architecture` содержит `hard`, иначе `softfloat`
    - Также скачайте `ssclash-keenetic-service.tar.gz` (содержит `opt/etc/init.d/S99ssclash`) и скрипт `packaging/keenetic/install-keenetic.sh`.
 2. **Скачайте пакеты `.ipk` из репозитория Entware (включая их зависимости из поля `Depends:`):**
    - `ip-full`, `conntrack`, `ipset`

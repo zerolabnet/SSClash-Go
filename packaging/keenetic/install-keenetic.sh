@@ -996,11 +996,26 @@ ensure_fetcher() {
 }
 
 # ---- Architecture (Keenetic Entware: mipsel, mips, aarch64) ------------------
+# elf_byte_order prints "little" or "big" for an ELF file and nothing when the
+# file is missing or is not ELF. EI_DATA is the 6th byte of the header.
+elf_byte_order() {
+	_elf=$(printf '\177ELF')
+	_le=$(printf '\001')
+	_be=$(printf '\002')
+	_hdr=$(head -c 6 "$1" 2>/dev/null) || return 0
+	case "$_hdr" in
+		"$_elf"?"$_le") printf 'little\n' ;;
+		"$_elf"?"$_be") printf 'big\n' ;;
+	esac
+	return 0
+}
+
 detect_arch() {
 	ARCH_RAW=$(uname -m)
 	OPKG_ARCH=""
 	if command -v opkg >/dev/null 2>&1; then
-		OPKG_ARCH=$(opkg print-architecture 2>/dev/null | awk '/arch/ {print $3; exit}' || true)
+		# Lines are "arch <name> <priority>"; "arch all" and "arch noarch" name no CPU.
+		OPKG_ARCH=$(opkg print-architecture 2>/dev/null | awk '$1 == "arch" && $2 != "all" && $2 != "noarch" { print $2; exit }')
 	fi
 	info "CPU: ${ARCH_RAW}, opkg arch: ${OPKG_ARCH:-unknown}"
 
@@ -1009,23 +1024,29 @@ detect_arch() {
 			SSCLASH_ASSET="arm64"
 			MIHOMO_ARCH="arm64"
 			;;
-		mipsel)
-			if echo "$OPKG_ARCH" | grep -qi hard; then
-				SSCLASH_ASSET="mipsle-hardfloat"
-				MIHOMO_ARCH="mipsle-hardfloat"
-			else
-				SSCLASH_ASSET="mipsle-softfloat"
-				MIHOMO_ARCH="mipsle-softfloat"
+		mips|mipsel)
+			# KeeneticOS reports "mips" on little-endian models too, so the byte
+			# order comes from the Entware arch, then from a native ELF header;
+			# uname -m is only the last resort.
+			_family=""
+			case "$OPKG_ARCH" in
+				mipsel*) _family=mipsle ;;
+				mips*)   _family=mips ;;
+			esac
+			if [ -z "$_family" ]; then
+				case "$(elf_byte_order /bin/busybox)" in
+					little) _family=mipsle ;;
+					big)    _family=mips ;;
+				esac
 			fi
-			;;
-		mips)
-			if echo "$OPKG_ARCH" | grep -qi hard; then
-				SSCLASH_ASSET="mips-hardfloat"
-				MIHOMO_ARCH="mips-hardfloat"
-			else
-				SSCLASH_ASSET="mips-softfloat"
-				MIHOMO_ARCH="mips-softfloat"
+			if [ -z "$_family" ]; then
+				warn "byte order not detected — trusting uname -m"
+				case "$ARCH_RAW" in mipsel) _family=mipsle ;; *) _family=mips ;; esac
 			fi
+			_float=softfloat
+			case "$OPKG_ARCH" in *hard*) _float=hardfloat ;; esac
+			SSCLASH_ASSET="${_family}-${_float}"
+			MIHOMO_ARCH="$SSCLASH_ASSET"
 			;;
 		armv7l)
 			SSCLASH_ASSET="armv7"
@@ -1074,9 +1095,19 @@ fetch_ssclash_release() {
 	[ -n "$SSCLASH_SVC_URL" ] && info "service bundle: ssclash-keenetic-service.tar.gz"
 }
 
+# refuse_foreign_bin stops when an ELF file is built for the other byte order
+# than the firmware's own binaries: uname cannot tell mips from mipsle here.
+refuse_foreign_bin() {
+	_host=$(elf_byte_order /bin/busybox)
+	_bin=$(elf_byte_order "$1")
+	[ -n "$_host" ] && [ -n "$_bin" ] && [ "$_host" != "$_bin" ] || return 0
+	die "$2 is ${_bin}-endian but this host runs ${_host}-endian binaries — use ssclash-linux-${SSCLASH_ASSET}"
+}
+
 install_ssclash() {
 	if [ -n "$FROM" ]; then
 		[ -f "$FROM" ] || die "binary not found: $FROM"
+		refuse_foreign_bin "$FROM" "${FROM##*/}"
 		say "installing local binary: $FROM"
 		install_bin "$FROM" "$SSCLASH_BIN" 755 "ssclash" || die "ssclash install failed"
 		say "installed ${SSCLASH_BIN}"
@@ -1098,6 +1129,7 @@ install_ssclash() {
 		rm -f "$TMP"
 		die "sha256 mismatch for ${_asset}"
 	fi
+	refuse_foreign_bin "$TMP" "$_asset"
 	if ! install_bin "$TMP" "$SSCLASH_BIN" 755 "ssclash"; then
 		rm -f "$TMP"
 		die "ssclash install failed (bad download?)"

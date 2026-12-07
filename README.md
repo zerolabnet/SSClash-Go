@@ -270,7 +270,10 @@ Use this procedure when the Keenetic router has no direct access to GitHub or th
 1. **Select the right binaries for your CPU (`uname -m`):**
    - `aarch64` / `arm64` → `ssclash-linux-arm64` and `mihomo-linux-arm64-<tag>.gz`
    - `armv7l` → `ssclash-linux-armv7` and `mihomo-linux-armv7-<tag>.gz`
-   - `mipsel` / `mips` → `hardfloat` if `opkg print-architecture` contains `hard`, otherwise `softfloat`
+   - MIPS: KeeneticOS reports `mips` from `uname -m` on little-endian models too, so take the arch from the `mipsel-…` or `mips-…` entry of `opkg print-architecture`.
+   - `mipsel` → `ssclash-linux-mipsle-<float>` and `mihomo-linux-mipsle-<tag>-<float>.gz`
+   - `mips` → `ssclash-linux-mips-<float>` and `mihomo-linux-mips-<tag>-<float>.gz`
+   - `<float>` is `hardfloat` if `opkg print-architecture` contains `hard`, otherwise `softfloat`
    - Also download `ssclash-keenetic-service.tar.gz` (contains `opt/etc/init.d/S99ssclash`) and `packaging/keenetic/install-keenetic.sh`.
 2. **Download required Entware `.ipk` packages (plus their `Depends:`):**
    - `ip-full`, `conntrack`, `ipset`
