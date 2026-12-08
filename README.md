@@ -74,6 +74,10 @@ The autoinstaller detects your OS and CPU architecture, installs `/opt/clash/bin
 Stock OpenWrt includes `wget` (`uclient-fetch`) and `ash` out of the box, but the stock `wget` has no HTTPS support: without `wget-ssl` and CA certificates the download may fail with an unhelpful connection error (`Connection timed out`). Run on the router over SSH:
 
 ```bash
+# OpenWrt >= 25 (apk):
+apk update && apk add wget-ssl ca-bundle && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
+
+# OpenWrt < 25 (opkg):
 opkg update && opkg install wget-ssl ca-bundle && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
 ```
 
