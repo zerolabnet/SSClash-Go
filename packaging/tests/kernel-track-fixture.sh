@@ -122,6 +122,35 @@ reject_norm latest
 # Preset track skips the menu. No controlling terminal defaults by UPDATE.
 _out=$(sh -c '. "$1"; KERNEL_TRACK=prizrak-core; select_kernel_track; printf "%s\n" "$KERNEL_TRACK"' sh "$RUNNER" </dev/null)
 expect_eq "$_out" "prizrak-core" "preset track skips menu"
+
+# Install choice must land in settings KERNEL_CHANNEL (Settings UI reads it).
+if grep -q 'persist_kernel_channel()' "$RUNNER"; then
+	note_ok "persist_kernel_channel in select block"
+else
+	note_fail "persist_kernel_channel missing from select block"
+fi
+for _script in $SCRIPTS; do
+	if extract_fn "$_script" install_mihomo | grep -q 'persist_kernel_channel'; then
+		note_ok "${_script##*/} install_mihomo persists channel"
+	else
+		note_fail "${_script##*/} install_mihomo missing persist_kernel_channel"
+	fi
+done
+_persist_dir=$(mktemp -d)
+_persist_settings="$_persist_dir/settings"
+: > "$_persist_settings"
+_out=$(sh -c '. "$1"; SETTINGS=$2; KERNEL_TRACK=prizrak-core; persist_kernel_channel; sed -n "s/^KERNEL_CHANNEL=//p" "$SETTINGS"' sh "$RUNNER" "$_persist_settings")
+expect_eq "$_out" "prizrak-core" "persist writes prizrak-core into empty settings"
+printf 'OPERATING_MODE=gateway\nKERNEL_CHANNEL=mihomo-stable\n' > "$_persist_settings"
+_out=$(sh -c '. "$1"; SETTINGS=$2; KERNEL_TRACK=prizrak-kroha; persist_kernel_channel; sed -n "s/^KERNEL_CHANNEL=//p" "$SETTINGS"' sh "$RUNNER" "$_persist_settings")
+expect_eq "$_out" "prizrak-kroha" "persist replaces existing KERNEL_CHANNEL"
+printf 'KERNEL_CHANNEL=prizrak-core\n' > "$_persist_settings"
+_out=$(sh -c '. "$1"; SETTINGS=$2; KERNEL_TRACK=keep; persist_kernel_channel; sed -n "s/^KERNEL_CHANNEL=//p" "$SETTINGS"' sh "$RUNNER" "$_persist_settings")
+expect_eq "$_out" "prizrak-core" "persist keep leaves KERNEL_CHANNEL alone"
+: > "$_persist_settings"
+_out=$(sh -c '. "$1"; SETTINGS=$2; KERNEL_TRACK=skip; persist_kernel_channel; if grep -q "^KERNEL_CHANNEL=" "$SETTINGS"; then printf yes; else printf no; fi' sh "$RUNNER" "$_persist_settings")
+expect_eq "$_out" "no" "persist skip writes no KERNEL_CHANNEL"
+rm -rf "$_persist_dir"
 _out=$(python3 - "$RUNNER" <<'PY'
 import subprocess, sys
 r = subprocess.run(

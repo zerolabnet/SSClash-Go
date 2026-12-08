@@ -271,6 +271,24 @@ select_kernel_track() {
 		done
 	} </dev/tty >/dev/tty
 }
+
+# persist_kernel_channel writes KERNEL_CHANNEL into $SETTINGS when KERNEL_TRACK
+# is a real channel id. skip/keep leave the file alone so an upgrade keep does
+# not clobber a Settings choice, and skip does not invent a channel.
+persist_kernel_channel() {
+	case "${KERNEL_TRACK:-}" in
+		mihomo-stable|mihomo-alpha|prizrak-core|prizrak-kroha) ;;
+		*) return 0 ;;
+	esac
+	[ -n "${SETTINGS:-}" ] || return 0
+	mkdir -p "$(dirname "$SETTINGS")"
+	if [ -f "$SETTINGS" ] && grep -q '^KERNEL_CHANNEL=' "$SETTINGS" 2>/dev/null; then
+		_tmp="$SETTINGS.tmp.$$"
+		sed "s/^KERNEL_CHANNEL=.*/KERNEL_CHANNEL=${KERNEL_TRACK}/" "$SETTINGS" > "$_tmp" && mv "$_tmp" "$SETTINGS"
+	else
+		printf 'KERNEL_CHANNEL=%s\n' "$KERNEL_TRACK" >> "$SETTINGS"
+	fi
+}
 # KERNEL-SELECT-END
 
 install_file() {
@@ -1473,6 +1491,7 @@ fetch_kernel_asset() {
 
 install_mihomo() {
 	select_kernel_track
+	persist_kernel_channel
 	if [ "$KERNEL_TRACK" = "skip" ]; then
 		warn "skipping kernel download (skip)"
 		MIHOMO_STATUS="skipped (skip)"
