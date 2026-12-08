@@ -73,6 +73,10 @@
 В стандартной прошивке OpenWrt уже есть `wget` (`uclient-fetch`) и оболочка `ash`, но штатный `wget` не поддерживает HTTPS: без `wget-ssl` и корневых сертификатов загрузка может обрываться малоинформативной ошибкой соединения (`Connection timed out`). Выполните на роутере по SSH:
 
 ```bash
+# OpenWrt >= 25 (apk):
+apk update && apk add wget-ssl ca-bundle && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
+
+# OpenWrt < 25 (opkg):
 opkg update && opkg install wget-ssl ca-bundle && wget -O /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-Go/raw/refs/heads/main/install-ssclash-go.sh && ash /tmp/install-ssclash-go.sh
 ```
 
