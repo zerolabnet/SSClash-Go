@@ -490,7 +490,7 @@ The **Configuration** tab provides a full YAML editor with section navigation an
 
 - **Named Config Profiles** — create, duplicate, rename, switch, and delete profiles stored in `configs/`.
 - **Proxy Subscriptions** — add HTTPS subscription URLs or paste share links (`vless://`, `vmess://`, `trojan://`, `ss://`, `ssr://`, `hysteria2://`, `tuic://`, `anytls://`, `mieru://`, `socks5://`). Subscriptions can be toggled on/off (commented out in YAML) or updated via the Mihomo API without losing active connections.
-- **Load Full Config from URL (`profile remote`)** — fetches a complete Mihomo YAML into the `remote` profile (Remnawave `/sub/{token}` URLs automatically retry `/sub/{token}/mihomo`) with optional scheduled auto-updates (`Profile-Update-Interval` or custom `1–168h`).
+- **Load Full Config from URL (`profile remote`)** — fetches a complete Mihomo YAML into the `remote` profile. When the primary URL returns HTTP 200 with a subscription list instead of YAML, and Remnawave `/mihomo` fallback is enabled (the default), SSClash retries `/sub/{token}/mihomo`. A primary HTTP or network error does not fall back and keeps the last working profile. Turn the fallback off when the two URLs serve different full profiles. Optional auto-updates use `Profile-Update-Interval` or a custom `1–168h` interval.
 - **Inbound Listeners *(Server mode only)*** — click **Add listener** in the top action bar to build an inbound Mihomo listener (`listeners:` entry); the **Listeners** card appears once at least one listener exists.
 
 <details>
