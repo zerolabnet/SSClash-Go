@@ -1672,8 +1672,6 @@ install_mihomo() {
 			return 0
 		fi
 	fi
-	rm -f /opt/clash/bin/meta-backup 2>/dev/null || true
-
 	MIHOMO_V=$("$CLASH_BIN" -v 2>/dev/null || true)
 	info "Kernel installed (${KERNEL_TRACK}): ${MIHOMO_V:-ok}"
 	MIHOMO_INSTALLED=1

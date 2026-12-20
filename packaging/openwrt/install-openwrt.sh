@@ -1904,8 +1904,6 @@ install_mihomo() {
 			return 0
 		fi
 	fi
-	rm -f "$ROOT/bin/meta-backup" 2>/dev/null || true
-
 	MIHOMO_V=$("$CLASH_BIN" -v 2>/dev/null || true)
 	say "Kernel installed (${KERNEL_TRACK}): ${MIHOMO_V:-ok}"
 	MIHOMO_STATUS="installed (${MIHOMO_V:-$MIHOMO_VER})"
