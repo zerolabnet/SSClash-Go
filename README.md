@@ -412,10 +412,10 @@ Under **Settings → Traffic interception → Interface mode**, choose how SSCla
 
 Sending LAN DNS queries to Mihomo (`:7874`) is strongly recommended so domain rules (`DOMAIN-SUFFIX`, `GEOSITE`) and `fake-ip` work properly. Clients should receive the router IP as their DNS server via DHCP.
 
-#### DNS Modes on OpenWrt vs. Keenetic / Linux
+#### DNS interception modes
 
-- **OpenWrt dnsmasq upstream** *(default on OpenWrt)* — On **Start**, SSClash adds `127.0.0.1#7874` as the upstream server in `dnsmasq` and sets `noresolv=1` (backing up original UCI settings in `.ssclash/` and restoring them on **Stop**).
-- **Firewall redirect** *(default on Keenetic and Linux; optional on OpenWrt)* — Redirects LAN TCP/UDP port `53` directly to Mihomo (`:7874`) via netfilter without modifying `dnsmasq`. Also catches hard-coded public DNS servers (such as `8.8.8.8:53`) on LAN clients. Keep `dns.listen: 0.0.0.0:7874` in `config.yaml`. *(On OpenWrt, **OpenWrt dnsmasq upstream** and **Firewall redirect** are mutually exclusive.)*
+- **OpenWrt dnsmasq upstream** *(optional on OpenWrt)* — On **Start**, SSClash adds `127.0.0.1#7874` as the upstream server in `dnsmasq` and sets `noresolv=1` (backing up original UCI settings in `.ssclash/` and restoring them on **Stop**).
+- **Firewall redirect** *(default on OpenWrt, Keenetic, and Linux)* — Redirects LAN TCP/UDP port `53` directly to Mihomo (`:7874`) via netfilter without modifying `dnsmasq`. Also catches hard-coded public DNS servers (such as `8.8.8.8:53`) on LAN clients. Keep `dns.listen: 0.0.0.0:7874` in `config.yaml`. *(On OpenWrt, **OpenWrt dnsmasq upstream** and **Firewall redirect** are mutually exclusive.)*
 
 #### Blocking Encrypted DNS Bypass (DoT / DoH)
 

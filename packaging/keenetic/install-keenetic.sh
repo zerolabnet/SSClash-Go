@@ -1649,7 +1649,6 @@ write_settings() {
 	set_default OPERATING_MODE gateway
 	set_default PROXY_MODE hybrid
 	set_default FIREWALL_BACKEND iptables
-	set_default ENABLE_DNS_UPSTREAM false
 	set_default ENABLE_DNS_REDIRECT true
 	# Applies only after config.yaml uses fake-ip-filter-mode whitelist/rule.
 	set_default AUTO_FAKEIP_WHITELIST true
