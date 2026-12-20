@@ -17,7 +17,7 @@ Read this in other languages:
 - [Quick Start](#quick-start)
   - [1. Install SSClash](#1-install-ssclash)
   - [2. First Run](#2-first-run)
-- [Updating SSClash and Mihomo](#updating-ssclash-and-mihomo)
+- [Updating SSClash and the kernel](#updating-ssclash-and-the-kernel)
   - [Update from the Web UI (Recommended)](#update-from-the-web-ui-recommended)
   - [Update via the Installer (`--update`)](#update-via-the-installer---update)
 - [Common Installation Scenarios & Flags](#common-installation-scenarios--flags)
@@ -36,7 +36,7 @@ Read this in other languages:
   - [Configuration, Profiles, Subscriptions & Listeners](#configuration-profiles-subscriptions--listeners)
   - [Rule Lists & Fake-IP Whitelist](#rule-lists--fake-ip-whitelist)
   - [Built-in Mihomo Dashboard](#built-in-mihomo-dashboard)
-  - [Smart Groups (Smart-Core kernels)](#smart-groups-smart-core-kernels)
+  - [Smart Groups (kernels with Smart group support)](#smart-groups-kernels-with-smart-group-support)
   - [System Log](#system-log)
 - [Technical Reference](#technical-reference)
   - [Directory Layout & Migration](#directory-layout--migration)
@@ -51,7 +51,7 @@ Read this in other languages:
 ## Highlights
 
 - **Single static binary for every architecture** — pre-built binaries for `amd64`, `arm64`, `armv5`/`v6`/`v7`, `386`, `loong64`, `riscv64`, `ppc64le`, `s390x`, and `mips`/`mipsle` (hardfloat and softfloat). The web UI is embedded directly into the daemon.
-- **Full-featured web UI (English & Russian)** — **Configuration** editor, **Settings**, **Rule Lists**, built-in **Proxies / Connections / Rules / Core Logs** dashboard with full **Smart group** tooling on Smart-capable cores, and live **System Log**.
+- **Full-featured web UI (English & Russian)** — **Configuration** editor, **Settings**, **Rule Lists**, built-in **Proxies / Connections / Rules / Core Logs** dashboard with full **Smart group** tooling on kernels with Smart group support, and live **System Log**.
 - **Managed Mihomo core** — automatic architecture detection, one-click download and updates from GitHub Releases (**Stable** and **Alpha** channels), pre-flight `clash -t` config validation, service control, and hot reload via the Mihomo API.
 - **Native firewall & routing engine** — atomic `nft -f -` ruleset (`table inet clash`) or `iptables`/`ipset` backend; **TPROXY**, **HYBRID**, **TUN**, **MIXED**, and **MIXED2** capture modes; **Explicit** and **Exclude** interface modes; Keenetic access-policy integration; QUIC and DoT/DoH blocking; port filter; per-client bypass; reserved networks; DSCP bypass and force-proxy marks; optional router self-traffic proxying; forwarded IPv6 drop; and a gateway kill switch.
 - **Policy routing** — managed `ip rule` / `ip route` rules (routing tables `100`/`101`; fwmarks `0x1`/`0x2`/`0x3` on OpenWrt and Linux, or `0x80000000`/`0x10000000` with mask `0x90000000` on Keenetic).
@@ -64,7 +64,7 @@ Read this in other languages:
 
 ### 1. Install SSClash
 
-The autoinstaller detects your OS and CPU architecture, installs `/opt/clash/bin/ssclash`, installs a proxy kernel (on a terminal it asks which track; otherwise Mihomo Stable), and registers the system service.
+The autoinstaller detects your OS and CPU architecture, installs `/opt/clash/bin/ssclash`, installs a proxy kernel (on a terminal it asks which kernel; otherwise Mihomo Stable), and registers the system service.
 
 > [!NOTE]
 > If SSClash is already running, the installer **stops the service first** so active transparent-proxy rules do not interrupt GitHub downloads and binaries can be replaced safely.
@@ -116,20 +116,20 @@ curl -fsSL -o /tmp/install-ssclash-go.sh https://github.com/zerolabnet/SSClash-G
 
 ---
 
-## Updating SSClash and Mihomo
+## Updating SSClash and the kernel
 
 ### Update from the Web UI (Recommended)
 
-You can update both SSClash and the Mihomo kernel directly from **Settings** without SSH:
+You can update both SSClash and the proxy kernel directly from **Settings** without SSH:
 
-1. **Update SSClash**: Open **Settings → SSClash** (top card). Click **Check updates** to query the latest stable GitHub release, then click **Download update**. SSClash replaces `/opt/clash/bin/ssclash` and restarts the service automatically. *(On systemd Linux, the service user must have permission to run `systemctl restart ssclash.service`.)*
-2. **Update Mihomo kernel**: Open **Settings → Mihomo kernel**. Select the release channel (**Stable** for the latest release, or **Alpha** for `mihomo-linux-*-alpha-*` builds) and click **Check updates** or **Download / Update**.
+1. **Update SSClash**: Open **Settings → SSClash** (top card). Click **Check updates** to query the latest stable GitHub release, then click **Update**. SSClash replaces `/opt/clash/bin/ssclash` and restarts the service automatically. *(On systemd Linux, the service user must have permission to run `systemctl restart ssclash.service`.)*
+2. **Update the proxy kernel**: Open **Settings → Proxy kernel**. Select the kernel (**Mihomo Stable**, **Mihomo Alpha**, **Prizrak Core**, or **Prizrak Kroha**) and click **Check updates** or **Download / Update**.
    - On `amd64`, downloading the kernel from the web UI selects a build the processor can execute: the standard `mihomo-linux-amd64` asset is built for `x86-64-v3`, while older processors receive a `v1` or `compatible` build if present in the release.
    - On small flash storage, SSClash streams the new kernel directly over the old binary without keeping a second uncompressed copy in `/tmp`, and automatically cleans up temporary `.mihomo-new.*` files if a download fails.
 
 ### Update via the Installer (`--update`)
 
-Passing `--update` to the installer upgrades **only** the SSClash binary and the Mihomo kernel (when a newer release exists). Your operating mode (`gateway`/`server`), listen address, TLS configuration, `config.yaml`, and service unit/init script are preserved.
+Passing `--update` to the installer upgrades **only** the SSClash binary and the selected kernel (when a newer release exists). Your operating mode (`gateway`/`server`), listen address, TLS configuration, `config.yaml`, and service unit/init script are preserved.
 
 **OpenWrt & Keenetic (Entware):**
 
@@ -444,7 +444,7 @@ All firewall options below are configured in **Settings → Options** (Gateway m
 | **Bypass clients (firewall)** | Source IPv4 addresses/CIDRs that completely skip transparent-proxy marking and firewall DNS redirection in all modes (including TUN). Checked *before* Keenetic access policies and Mihomo `SRC-IP-CIDR` rules. *(If you use `fake-ip`, assign a public DNS server directly on bypassed devices, especially when using OpenWrt `dnsmasq` upstream.)* |
 | **Port filter (firewall)** | Filters destination TCP/UDP ports in netfilter *before* Mihomo:<br>• **Bypass destination ports** — traffic to these ports never enters Mihomo (use **Torrent bypass** if your client uses a fixed port range).<br>• **Proxy destination ports only** — only listed ports enter Mihomo. On weak routers, click **Common ports only** (`80, 443, …`) so random high-port BitTorrent traffic stays out of the core. *(If both lists are set, bypass takes priority.)* |
 | **Reserved networks (firewall)** | Destination IPv4 CIDRs that bypass transparent-proxy marking. Includes RFC special-use subnets and CGNAT `100.64.0.0/10` (**Tailscale / Headscale CGNAT** — remove it if you want Tailnet traffic routed through Mihomo; Mihomo `private-ips` rules are separate). *(In **TPROXY**, **HYBRID**, and **MIXED** modes, table `100` also receives a `scope-link` route for each connected IPv4 prefix on an intercepted interface so `fwmark` source lookup succeeds when Tailscale sets `src_valid_mark=1`; **TUN** and **MIXED2** do not add these routes.)* |
-| **External subnet lists (geo bypass)** | Its own block in the options: enable the toggle and list subnet source URLs, one per line, and/or select `ipcidr` rule-providers from `config.yaml` to merge into the same set. Plain text (one IPv4 CIDR per line) and native Mihomo `.mrs` rulesets with the `ipcidr` behavior are supported (the RU/BY/UA/KZ/CN/IR preset buttons fill in public per-country lists (for any other country, enter its two-letter ISO alpha-2 code)). Lists are downloaded, merged, and loaded into the same firewall bypass set as the reserved networks: traffic to these subnets is never marked and never reaches Mihomo, regardless of core restarts and reloads. Lists are checked on every maintenance pass (re-downloaded when older than 24 hours), plus a Refresh lists button; list sources and freshness are the user's responsibility. The merged list lives in the data directory (`geo-bypass-cidrs.txt`) and survives a reboot; the download cache sits on tmpfs (`/tmp`) and does not wear the flash. **Exceptions** — subnets that must still go through Mihomo (e.g. a site whose IP landed in a country list): add them as inline CIDRs, as list URLs (same formats), or by selecting `ipcidr` rule-providers from `config.yaml`; exception lists refresh on the same 24-hour cycle, and provider files are updated by the core itself. *(The iptables backend — the Keenetic default — requires the `ipset` package with the `xt_set` module; without it external lists are skipped with a log warning while the built-in RFC ranges keep working.)* |
+| **External subnet lists (geo bypass)** | Its own block in Options: turn it on and list subnet source URLs, one per line, and/or select `ipcidr` rule-providers from `config.yaml` to merge into the same set. Plain text (one IPv4 CIDR per line) and native Mihomo `.mrs` rulesets with the `ipcidr` behavior are supported (the RU/BY/UA/KZ/CN/IR preset buttons fill in public per-country lists; for any other country, enter its two-letter country code). Lists are downloaded, merged, and loaded into the same firewall bypass set as the reserved networks: traffic to these subnets is never marked and never reaches Mihomo, regardless of core restarts and config reloads. Lists are checked on every periodic maintenance pass (re-downloaded when older than 24 hours), plus a **Refresh lists** button; list sources and freshness are the user's responsibility. The merged list lives in the data directory (`geo-bypass-cidrs.txt`) and survives a reboot; the download cache sits on tmpfs (`/tmp`) and does not wear the flash. **Exceptions** — subnets that must still go through Mihomo (e.g. a site whose IP landed in a country list): add them as inline CIDRs, as list URLs (same formats), or by selecting `ipcidr` rule-providers from `config.yaml`; exception lists refresh on the same 24-hour cycle, and provider files are updated by the core itself. *(The iptables backend — the Keenetic default — requires the `ipset` package with the `xt_set` module; without it external lists are skipped with a log warning while the built-in RFC ranges keep working.)* |
 | **Proxy router traffic** | Routes the router's own outbound IPv4 TCP/UDP traffic (`OUTPUT` chain) through Mihomo using the same firewall exclusions as LAN clients. *(Keenetic access policies and the Kill switch do not apply to the router itself.)* |
 | **DSCP marks (firewall)** | Matches IP packet DSCP values set by client OS/apps:<br>• **DSCP bypass** (e.g. `62`) — skips proxy interception, firewall DNS redirect, QUIC block, and DoT/DoH blocks.<br>• **DSCP force proxy** (e.g. `63`) — forces traffic into Mihomo, bypassing interface selection, Keenetic access policies, `fake-ip` destination filtering, and port filter (still respects QUIC and DoT/DoH blocks). |
 | **Drop forwarded IPv6** | Drops transit IPv6 traffic forwarded from LAN clients so clients stay on IPv4 through Mihomo, while the router keeps its own IPv6 connectivity. |
@@ -534,9 +534,9 @@ SSClash includes a native four-tab Mihomo dashboard — **Proxies**, **Connectio
 - **Cross-device preference sync** — UI preferences (sorting, table columns, latency thresholds) are saved in `localStorage` and optionally mirrored to Mihomo's `/storage/ssclash` endpoint when **Auto-sync settings to core** is enabled.
 - **External UI support** — if you configure `external-ui` in `config.yaml` and place a third-party dashboard in `ui/`, clicking **Open dashboard** on the Configuration tab opens it in a new tab.
 
-#### Smart Groups (Smart-Core kernels)
+#### Smart Groups (kernels with Smart group support)
 
-On Smart-capable cores (the **Prizrak-Core** channel, or any kernel with Smart group support) the Proxies tab gets full Smart group tooling. On cores without it (Mihomo **Stable**/**Alpha**) these elements are simply hidden:
+On kernels with Smart group support (the **Prizrak Core** kernel, or any other kernel that supports Smart groups) the Proxies tab gets full Smart group tooling. On kernels without it (Mihomo **Stable**/**Alpha**) these elements are hidden:
 
 - **Smart statistics strip** — a bar above the group list shows every Smart group with per-node weight, current latency and usage rank, laid out as an aligned table on wide screens; clicking a node pins it, the pin button in the strip returns the group to auto selection.
 - **Weight badges** — node cards inside Smart groups show the learned weight (0–100, colored by rank); hovering a node shows its usage rank, hovering the badge explains the number.
