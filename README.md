@@ -30,11 +30,13 @@ Read this in other languages:
 - [Settings & Traffic Control](#settings--traffic-control)
   - [Interface Selection Modes](#interface-selection-modes)
   - [DNS Interception & DoT/DoH Blocking](#dns-interception--dotdoh-blocking)
+  - [Parental DNS Filter](#parental-dns-filter)
   - [Firewall Options & Filtering](#firewall-options--filtering)
   - [Maintenance, RAM Storage, HWID & Backups](#maintenance-ram-storage-hwid--backups)
 - [Web UI Guide](#web-ui-guide)
   - [Configuration, Profiles, Subscriptions & Listeners](#configuration-profiles-subscriptions--listeners)
   - [Rule Lists & Fake-IP Whitelist](#rule-lists--fake-ip-whitelist)
+  - [DNS Filtering](#dns-filtering)
   - [Built-in Mihomo Dashboard](#built-in-mihomo-dashboard)
   - [Smart Groups (kernels with Smart group support)](#smart-groups-kernels-with-smart-group-support)
   - [System Log](#system-log)
@@ -51,9 +53,9 @@ Read this in other languages:
 ## Highlights
 
 - **Single static binary for every architecture** — pre-built binaries for `amd64`, `arm64`, `armv5`/`v6`/`v7`, `386`, `loong64`, `riscv64`, `ppc64le`, `s390x`, and `mips`/`mipsle` (hardfloat and softfloat). The web UI is embedded directly into the daemon.
-- **Full-featured web UI (English & Russian)** — **Configuration** editor, **Settings**, **Rule Lists**, built-in **Proxies / Connections / Rules / Core Logs** dashboard with full **Smart group** tooling on kernels with Smart group support, and live **System Log**.
+- **Full-featured web UI (English & Russian)** — **Configuration** editor, **Settings**, **Rule Lists**, built-in **Proxies / Connections / Rules / Core Logs** dashboard with full **Smart group** tooling on kernels with Smart group support, live **System Log**, and **DNS filtering** when the OpenWrt **Parental DNS filter** module is on.
 - **Managed Mihomo core** — automatic architecture detection, one-click download and updates from GitHub Releases (**Stable** and **Alpha** channels), pre-flight `clash -t` config validation, service control, and hot reload via the Mihomo API.
-- **Native firewall & routing engine** — atomic `nft -f -` ruleset (`table inet clash`) or `iptables`/`ipset` backend; **TPROXY**, **HYBRID**, **TUN**, **MIXED**, and **MIXED2** capture modes; **Explicit** and **Exclude** interface modes; Keenetic access-policy integration; QUIC and DoT/DoH blocking; port filter; per-client bypass; reserved networks; DSCP bypass and force-proxy marks; optional router self-traffic proxying; forwarded IPv6 drop; and a gateway kill switch.
+- **Native firewall & routing engine** — atomic `nft -f -` ruleset (`table inet clash`) or `iptables`/`ipset` backend; **TPROXY**, **HYBRID**, **TUN**, **MIXED**, and **MIXED2** capture modes; **Explicit** and **Exclude** interface modes; Keenetic access-policy integration; QUIC and DoT/DoH blocking; port filter; per-client bypass; reserved networks; DSCP bypass and force-proxy marks; optional router self-traffic proxying; forwarded IPv6 drop; a gateway kill switch; and an optional OpenWrt **Parental DNS filter**.
 - **Policy routing** — managed `ip rule` / `ip route` rules (routing tables `100`/`101`; fwmarks `0x1`/`0x2`/`0x3` on OpenWrt and Linux, or `0x80000000`/`0x10000000` with mask `0x90000000` on Keenetic).
 - **Secure by default** — mandatory admin password setup on first run (`PBKDF2-HMAC-SHA256`), `HMAC`-signed session cookies, CSRF protection, and optional HTTPS (` TLS`).
 - **Cross-platform** — first-class support for **OpenWrt**, **Keenetic (Entware)**, and **generic Linux (systemd)**.
@@ -432,6 +434,53 @@ Even when port `53` is intercepted, devices with encrypted DNS (such as Android 
 > - On the `iptables` backend, DoH IP blocking requires `ipset` (`iptables-mod-tproxy` on OpenWrt, `xt_set` on Keenetic).
 > - If `conntrack` (`conntrack-tools`) is installed, SSClash flushes existing LAN sessions on port `53` when toggling Firewall redirect and on port `853` when enabling Block DoT so changes take effect immediately.
 
+The OpenWrt **Parental DNS filter** can send selected clients to a different DNS server before this ordinary LAN path. See [Parental DNS Filter](#parental-dns-filter).
+
+---
+
+### Parental DNS Filter
+
+The **Parental DNS filter** is an OpenWrt module in **Gateway** mode. Turn on **Settings → Modules → Parental DNS filter** and click **Save & Apply**. The sidebar then shows **DNS filtering**. Keenetic and generic Linux keep the module off. **Server** mode hides the pages. The intercept rules apply while the gateway is running. If the gateway is stopped, click **Start** after you finish setup.
+
+SSClash does not decide which domains to block. It redirects IPv4 TCP and UDP queries to port `53` from selected clients to the DNS server chosen for their group. Domain rules stay on that DNS server. **AdGuard Home** is the supported list host. SSClash serves the filter list and can ask AdGuard Home to refresh it. The AdGuard Home HTTP API is not a DNS server for clients, and SSClash does not install AdGuard Home.
+
+#### What the filter changes
+
+The filter runs only after **DNS when on** names a saved DNS server. While the gateway is running, SSClash intercepts those client queries before the ordinary LAN DNS path.
+
+- A group with the filter on sends its devices to **DNS when on**. The group can keep that default or choose its own saved server.
+- A group with the filter off sends its devices to **DNS when off**. **LAN DNS** leaves those clients on the existing LAN DNS path. A saved server can be chosen instead.
+- Clients that are not in a group keep the DNS path from [DNS Interception & DoT/DoH Blocking](#dns-interception--dotdoh-blocking).
+- The intercept covers IPv4 only. IPv6 DNS from the same device is not redirected by this module.
+- **Bypass clients (firewall)** and **DSCP bypass** skip this intercept, the same way they skip the ordinary firewall DNS redirect.
+- The DNS intercept covers port `53` only. DoT and DoH still bypass the chosen DNS server unless the matching drop switches in **Settings → DNS interception** are on.
+- A DNS server address, the AdGuard Home API host, and the router itself are never treated as filtered clients.
+
+If the chosen DNS server is AdGuard Home, set the AdGuard upstream to Mihomo DNS at `127.0.0.1:7874`, or to the router LAN IPv4 address on port `7874` when AdGuard Home runs on another host. Keep `dns.listen: 0.0.0.0:7874` in `config.yaml`. Otherwise filtered clients skip Mihomo DNS and `fake-ip`.
+
+#### Setup
+
+1. Open **DNS filtering → Settings**. Add each DNS server as a name and an `IPv4:port` address. You can save up to 8 servers.
+2. Choose **DNS when on**. Until that default is set, the filter does not run.
+3. Optionally enter the AdGuard Home API address, username, and password, then click **Test connection**. SSClash uses that API only to refresh the filter list.
+4. On **Groups**, create a group and select devices. The device list is the OpenWrt DHCP host reservations that have a name and an IPv4 address. A client with only a dynamic lease does not appear. A device can belong to one group.
+5. On **Filter list**, enter the domains and save. A plain domain is stored as `||domain^`. A line that already uses AdGuard syntax stays as written. Add the URL shown on that page as a filter list in AdGuard Home. The URL ends with `/dns-filter/filter.list` and does not require a browser login. After a save, SSClash tries to refresh the list in AdGuard Home when the API is configured.
+6. On **Control**, turn the group filter on or off, set **Group DNS**, and optionally block internet access for a device.
+
+#### Schedules and internet block
+
+An enabled schedule is an interval when the group filter is off. Outside those intervals the filter is on. If the end time is earlier than the start time, the interval crosses midnight, and the selected day is the day the interval starts. An empty day selection means every day. Enabled schedules on one group must not overlap. A manual toggle turns every schedule on that group off. While any schedule on the group is enabled, the schedule decides whether the filter is on. Schedule times use the router clock.
+
+**Block internet access while the filter is on** drops that device's forwarded IPv4 traffic to public destinations. The router, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, CGNAT `100.64.0.0/10`, broadcast, and multicast stay reachable. The block applies only while that group filter is on. The block is IPv4 only. IPv6 from a blocked device is not dropped by this module.
+
+#### Files, backup, and the firewall backend
+
+The module stores groups, schedules, DNS servers, and the AdGuard Home password in `.ssclash/dns-filter.json`. The filter list is `.ssclash/dns-filter.list`. A backup archive includes both files, so the AdGuard Home password is inside the archive even when the admin password is left out.
+
+On the `iptables` backend the module needs `ipset`. Without `ipset`, SSClash skips the **Parental DNS filter** rules and writes a warning to the **System Log**.
+
+While the gateway is running, SSClash re-reads DHCP addresses and schedules about every 20 seconds. A DHCP address change or a schedule boundary takes effect on that pass. If `conntrack` is installed, a change of intercepted client addresses also flushes LAN sessions on port `53`.
+
 ---
 
 ### Firewall Options & Filtering
@@ -441,12 +490,12 @@ All firewall options below are configured in **Settings → Options** (Gateway m
 | Option | Purpose & Behavior |
 | :--- | :--- |
 | **Block QUIC** | Rejects `UDP/443` on LAN ingress so browsers and apps quickly fall back to `TCP/443` through the proxy (improves YouTube and HTTP/3 proxying). |
-| **Bypass clients (firewall)** | Source IPv4 addresses/CIDRs that completely skip transparent-proxy marking and firewall DNS redirection in all modes (including TUN). Checked *before* Keenetic access policies and Mihomo `SRC-IP-CIDR` rules. *(If you use `fake-ip`, assign a public DNS server directly on bypassed devices, especially when using OpenWrt `dnsmasq` upstream.)* |
+| **Bypass clients (firewall)** | Source IPv4 addresses/CIDRs that completely skip transparent-proxy marking, firewall DNS redirection, and the **Parental DNS filter** intercept in all modes (including TUN). Checked *before* Keenetic access policies and Mihomo `SRC-IP-CIDR` rules. *(If you use `fake-ip`, assign a public DNS server directly on bypassed devices, especially when using OpenWrt `dnsmasq` upstream.)* |
 | **Port filter (firewall)** | Filters destination TCP/UDP ports in netfilter *before* Mihomo:<br>• **Bypass destination ports** — traffic to these ports never enters Mihomo (use **Torrent bypass** if your client uses a fixed port range).<br>• **Proxy destination ports only** — only listed ports enter Mihomo. On weak routers, click **Common ports only** (`80, 443, …`) so random high-port BitTorrent traffic stays out of the core. *(If both lists are set, bypass takes priority.)* |
 | **Reserved networks (firewall)** | Destination IPv4 CIDRs that bypass transparent-proxy marking. Includes RFC special-use subnets and CGNAT `100.64.0.0/10` (**Tailscale / Headscale CGNAT** — remove it if you want Tailnet traffic routed through Mihomo; Mihomo `private-ips` rules are separate). *(In **TPROXY**, **HYBRID**, and **MIXED** modes, table `100` also receives a `scope-link` route for each connected IPv4 prefix on an intercepted interface so `fwmark` source lookup succeeds when Tailscale sets `src_valid_mark=1`; **TUN** and **MIXED2** do not add these routes.)* |
 | **External subnet lists (geo bypass)** | Its own block in Options: turn it on and list subnet source URLs, one per line, and/or select `ipcidr` rule-providers from `config.yaml` to merge into the same set. Plain text (one IPv4 CIDR per line) and native Mihomo `.mrs` rulesets with the `ipcidr` behavior are supported (the RU/BY/UA/KZ/CN/IR preset buttons fill in public per-country lists; for any other country, enter its two-letter country code). Lists are downloaded, merged, and loaded into the same firewall bypass set as the reserved networks: traffic to these subnets is never marked and never reaches Mihomo, regardless of core restarts and config reloads. Lists are checked on every periodic maintenance pass (re-downloaded when older than 24 hours), plus a **Refresh lists** button; list sources and freshness are the user's responsibility. The merged list lives in the data directory (`geo-bypass-cidrs.txt`) and survives a reboot; the download cache sits on tmpfs (`/tmp`) and does not wear the flash. **Exceptions** — subnets that must still go through Mihomo (e.g. a site whose IP landed in a country list): add them as inline CIDRs, as list URLs (same formats), or by selecting `ipcidr` rule-providers from `config.yaml`; exception lists refresh on the same 24-hour cycle, and provider files are updated by the core itself. *(The iptables backend — the Keenetic default — requires the `ipset` package with the `xt_set` module; without it external lists are skipped with a log warning while the built-in RFC ranges keep working.)* |
 | **Proxy router traffic** | Routes the router's own outbound IPv4 TCP/UDP traffic (`OUTPUT` chain) through Mihomo using the same firewall exclusions as LAN clients. *(Keenetic access policies and the Kill switch do not apply to the router itself.)* |
-| **DSCP marks (firewall)** | Matches IP packet DSCP values set by client OS/apps:<br>• **DSCP bypass** (e.g. `62`) — skips proxy interception, firewall DNS redirect, QUIC block, and DoT/DoH blocks.<br>• **DSCP force proxy** (e.g. `63`) — forces traffic into Mihomo, bypassing interface selection, Keenetic access policies, `fake-ip` destination filtering, and port filter (still respects QUIC and DoT/DoH blocks). |
+| **DSCP marks (firewall)** | Matches IP packet DSCP values set by client OS/apps:<br>• **DSCP bypass** (e.g. `62`) — skips proxy interception, firewall DNS redirect, **Parental DNS filter** intercept, QUIC block, and DoT/DoH blocks.<br>• **DSCP force proxy** (e.g. `63`) — forces traffic into Mihomo, bypassing interface selection, Keenetic access policies, `fake-ip` destination filtering, and port filter (still respects QUIC and DoT/DoH blocks). |
 | **Drop forwarded IPv6** | Drops transit IPv6 traffic forwarded from LAN clients so clients stay on IPv4 through Mihomo, while the router keeps its own IPv6 connectivity. |
 | **Kill switch** | Blocks LAN-to-WAN internet forwarding whenever the proxy is stopped. Router Web UI, SSH, router self-traffic, LAN-to-LAN traffic, and existing WAN port forwards remain reachable. Persists across `fw4` reloads on OpenWrt (`/var/etc/ssclash-ks.include`) and NDMS rebuilds on Keenetic. |
 
@@ -465,7 +514,7 @@ All firewall options below are configured in **Settings → Options** (Gateway m
 - **NAT masquerade on WAN *(Generic Linux only)*:**
   - Applies a runtime `MASQUERADE` rule for LAN clients using the Linux machine as their default gateway without modifying files in `/etc`.
 - **Backup & restore:**
-  - Export or restore a single `.tar.gz` archive containing SSClash settings, named config profiles, subscriptions, custom DoH lists, and local rule lists (with optional inclusion of the admin password, external dashboard UI files, and provider caches).
+  - Export or restore a single `.tar.gz` archive containing SSClash settings, named config profiles, subscriptions, custom DoH lists, local rule lists, and the parental DNS filter files `.ssclash/dns-filter.json` and `.ssclash/dns-filter.list` (with optional inclusion of the admin password, external dashboard UI files, and provider caches). The AdGuard Home password is stored in `dns-filter.json` and is included whenever that file exists.
 
 <details>
 <summary><strong>Screenshots: Settings (Gateway & Server Modes)</strong></summary>
@@ -523,6 +572,12 @@ The **Rule Lists** tab manages local classical rule files under `local-rules/` f
 </p>
 
 </details>
+
+---
+
+### DNS Filtering
+
+When **Parental DNS filter** is on, the sidebar shows **DNS filtering**. The pages are **Control**, **Groups**, **Filter list**, and **Settings**. Setup and behavior are described in [Parental DNS Filter](#parental-dns-filter).
 
 ---
 
@@ -604,7 +659,7 @@ All persistent files reside under `/opt/clash` by default (override with `SSCLAS
 ├── proxy-providers/         # Downloaded proxy-provider files (was proxy_providers/)
 ├── subscriptions/           # Pasted share-link lists (file providers)
 ├── ui/                      # Optional external dashboard files
-├── .ssclash/                # Settings, password hash, session key, doh-custom.txt, UCI backup
+├── .ssclash/                # Settings, password hash, session key, doh-custom.txt, dns-filter.json, dns-filter.list, UCI backup
 └── (runtime) /tmp/ssclash/  # Ephemeral caches, tmpfs symlinks, resolved IP sets
 ```
 
